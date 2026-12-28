@@ -16,7 +16,8 @@ const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 function setCors(response: ServerResponse): void {
   response.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
   response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Session-Id');
+  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Session-Id, mcp-session-id, last-event-id, Mcp-Method, Mcp-Protocol-Version');
+  response.setHeader('Access-Control-Expose-Headers', 'mcp-session-id');
 }
 
 function readBody(request: IncomingMessage, maxBytes: number): Promise<string> {
@@ -84,15 +85,12 @@ async function handleMcp(request: IncomingMessage, response: ServerResponse): Pr
     response.writeHead(204).end();
     return;
   }
-  if (request.method !== 'POST') {
-    setCors(response);
-    response.writeHead(405, { Allow: 'POST' }).end();
-    return;
-  }
   setCors(response);
   const sid = sessionId(request);
   const server = new McpServer({ name: 'ai-data-analyst-mcp', version: '0.1.0' });
   registerTools(server, sid);
+  // sessionIdGenerator: undefined = stateless mode; each POST is a self-contained request.
+  // This avoids session routing issues when the client and server are on different origins.
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   response.on('close', () => void server.close());
   await server.connect(transport);
